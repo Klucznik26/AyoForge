@@ -349,6 +349,48 @@ class ThemeSelectorLogic:
             color: {theme['text']};
             background: transparent;
         }}
+        QFrame#operationsSection QComboBox,
+        QFrame#operationsSection QSpinBox {{
+            background-color: {field_bg};
+            color: {theme['text']};
+            border: 1px solid {theme['panel_border']};
+            border-radius: 6px;
+            padding: 4px 5px;
+            min-height: 22px;
+            selection-background-color: {selection_bg};
+            selection-color: {selection_text};
+        }}
+        QFrame#operationsSection QComboBox:hover,
+        QFrame#operationsSection QSpinBox:hover,
+        QFrame#operationsSection QComboBox:focus,
+        QFrame#operationsSection QSpinBox:focus {{
+            border: 1px solid {theme['accent']};
+        }}
+        QFrame#operationsSection QSpinBox:disabled {{
+            background-color: {button_disabled_bg};
+            color: {button_disabled_text};
+            border: 1px solid {theme['panel_border']};
+        }}
+        QFrame#operationsSection QComboBox QAbstractItemView {{
+            background-color: {field_alt_bg};
+            color: {theme['text']};
+            border: 1px solid {theme['panel_border']};
+            selection-background-color: {selection_bg};
+            selection-color: {selection_text};
+            outline: none;
+        }}
+        QFrame#operationsSection QComboBox QAbstractItemView::item:hover {{
+            background-color: {theme['hover']};
+            color: {theme['text']};
+        }}
+        QFrame#operationsSection QSpinBox QLineEdit {{
+            background: transparent;
+            color: {theme['text']};
+            border: none;
+        }}
+        QFrame#operationsSection QSpinBox QLineEdit:disabled {{
+            color: {button_disabled_text};
+        }}
         QInputDialog QLineEdit,
         QInputDialog QComboBox,
         QInputDialog QListView {{
