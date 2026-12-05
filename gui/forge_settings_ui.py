@@ -1,7 +1,8 @@
 from pathlib import Path
+from random import Random
 
-from PySide6.QtCore import QTimer, QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import QTimer, QSize, Qt, Signal, QRectF
+from PySide6.QtGui import QIcon, QPixmap, QColor, QPainter, QPainterPath, QLinearGradient, QImage, QPen
 from PySide6.QtWidgets import QFrame, QPushButton, QVBoxLayout
 
 from core.forge_icon_crop_logic import crop_alpha_pixmap
@@ -18,6 +19,8 @@ class SettingsUI(QFrame):
         super().__init__(parent)
         self.setObjectName('narrowPanel')
         self.setFixedWidth(60)
+        self._tungsten_cache = QPixmap()
+        self._tungsten_size = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 20, 0, 20)
         layout.setSpacing(20)
@@ -40,6 +43,45 @@ class SettingsUI(QFrame):
 
         self.retranslate_ui()
         QTimer.singleShot(0, self._load_icons)
+
+    def paintEvent(self, event):
+        # Cached procedural rough tungsten; no external texture or GPU dependency.
+        size = self.size()
+        if size.isEmpty():
+            return
+        if self._tungsten_size != size:
+            w, h = size.width(), size.height()
+            image = QImage(w, h, QImage.Format.Format_RGB32)
+            rng = Random(2601)
+            grain = [rng.uniform(-1, 1) for _ in range(w)]
+            for y in range(h):
+                for x in range(w):
+                    u = x / max(1, w - 1)
+                    light = 31 + 19 * (1 - abs(u - .34) / .66)
+                    rough = rng.gauss(0, 7) + grain[x] * 3
+                    v = max(13, min(85, round(light + rough)))
+                    image.setPixelColor(x, y, QColor(v, v + 2, v + 4))
+            self._tungsten_cache = QPixmap.fromImage(image)
+            self._tungsten_size = QSize(size)
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            bounds = QRectF(self.rect()).adjusted(.5, .5, -.5, -.5)
+            outline = QPainterPath()
+            outline.addRoundedRect(bounds, 16, 16)
+            painter.setClipPath(outline)
+            painter.drawPixmap(0, 0, self._tungsten_cache)
+            shading = QLinearGradient(bounds.topLeft(), bounds.topRight())
+            shading.setColorAt(0, QColor(0, 0, 0, 95))
+            shading.setColorAt(.16, QColor(180, 190, 200, 19))
+            shading.setColorAt(.48, QColor(255, 255, 255, 8))
+            shading.setColorAt(1, QColor(0, 0, 0, 115))
+            painter.fillPath(outline, shading)
+            painter.setClipping(False)
+            painter.setPen(QPen(QColor("#53595E"), 1))
+            painter.drawPath(outline)
+        finally:
+            painter.end()
 
     def _create_button(self) -> QPushButton:
         button = QPushButton()
