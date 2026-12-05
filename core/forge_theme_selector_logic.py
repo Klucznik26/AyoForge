@@ -457,6 +457,39 @@ class ThemeSelectorLogic:
             background: transparent;
             border: none;
         }}
+        QListWidget#fileList {{
+            background-color: {field_alt_bg};
+            color: {theme['text']};
+            border: none;
+            border-radius: 6px;
+            outline: none;
+        }}
+        QListWidget#fileList::item,
+        QListWidget#fileList::item:selected,
+        QListWidget#fileList::item:hover {{
+            background: transparent;
+            border: none;
+        }}
+        QListWidget#fileList QScrollBar:vertical {{
+            background: {field_bg};
+            width: 8px;
+            border: none;
+            border-radius: 4px;
+        }}
+        QListWidget#fileList QScrollBar::handle:vertical {{
+            background: {theme['accent']};
+            border-radius: 4px;
+            min-height: 24px;
+        }}
+        QListWidget#fileList QScrollBar::add-line:vertical,
+        QListWidget#fileList QScrollBar::sub-line:vertical {{
+            height: 0px;
+            border: none;
+        }}
+        QListWidget#fileList QScrollBar::add-page:vertical,
+        QListWidget#fileList QScrollBar::sub-page:vertical {{
+            background: transparent;
+        }}
         QListWidget#toolboxList {{
             background-color: {field_alt_bg};
             color: {theme['text']};
