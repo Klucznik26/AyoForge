@@ -141,7 +141,6 @@ class SettingsUI(QFrame):
 
     def _open_info(self):
         dialog = SettingsInfoUI(self)
-        dialog.setStyleSheet(self.window().styleSheet())
         dialog.exec()
 
     def _open_language_selector(self):
