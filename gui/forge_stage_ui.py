@@ -199,14 +199,6 @@ class ForgeStageUI(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        margins = self.layout().contentsMargins()
-        panel_height = event.size().height() - margins.top() - margins.bottom()
-        if panel_height <= 0:
-            return
-        content_width = int(panel_height * (2 / 3))
-        panel_width = content_width + 36
-        if self.width() != panel_width:
-            self.setFixedWidth(panel_width)
 
     def _create_glass_panel(self) -> QFrame:
         panel = QFrame(self)

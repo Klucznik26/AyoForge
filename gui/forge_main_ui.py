@@ -19,7 +19,7 @@ class MainUI(QMainWindow):
         self._central.setObjectName('main_widget')
         self.setCentralWidget(self._central)
         self._layout = QHBoxLayout(self._central)
-        self._layout.setContentsMargins(10, 10, 10, 10)
+        self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(10)
         ThemeSelectorLogic.apply(self, SettingsLogic.get_theme(), persist=False)
         self._build_ui()

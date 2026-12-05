@@ -1,101 +1,16 @@
-import random
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QFrame, QSizePolicy, QVBoxLayout, QWidget
 
 from core.forge_settings_logic import SettingsLogic
 from gui.forge_signature_ui import SignatureUI
+from gui.forge_quick_preview_ui import PreviewFanWidget
+from gui.forge_file_cards_ui import FileCardList
 
 
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.tiff', '.gif', '.avif', '.heic', '.heif', '.svg', '.ico'}
-
-
-class PreviewFanWidget(QWidget):
-    MAX_CACHE_ITEMS = 32
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.paths = []
-        self._scaled_pixmaps = []
-        self._source_cache = {}
-        self.compact = True
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-
-    def set_images(self, file_paths):
-        images = [path for path in file_paths if Path(path).suffix.lower() in IMAGE_EXTENSIONS]
-        self.paths = random.sample(images, 5) if len(images) > 5 else images
-        active = set(self.paths)
-        self._source_cache = {path: pixmap for path, pixmap in self._source_cache.items() if path in active}
-        self._rebuild_scaled_pixmaps()
-        self.setVisible(bool(images))
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        if self.paths:
-            self._rebuild_scaled_pixmaps()
-
-    def _rebuild_scaled_pixmaps(self):
-        self._scaled_pixmaps = []
-        count = min(len(self.paths), 5)
-        if not count:
-            self.update()
-            return
-        if self.compact:
-            dx, dy, margin = 10, 6, 3
-        else:
-            dx, dy, margin = 15, 10, 12
-        image_width = self.width() - (count - 1) * dx - (margin * 2)
-        image_height = self.height() - (count - 1) * dy - (margin * 2)
-        if image_width <= 0 or image_height <= 0:
-            self.update()
-            return
-        for path in self.paths[:count]:
-            pixmap = self._source_cache.get(path)
-            if pixmap is None:
-                pixmap = QPixmap(path)
-                self._source_cache[path] = pixmap
-                if len(self._source_cache) > self.MAX_CACHE_ITEMS:
-                    self._source_cache.pop(next(iter(self._source_cache)))
-            if pixmap.isNull():
-                self._scaled_pixmaps.append(QPixmap())
-                continue
-            self._scaled_pixmaps.append(
-                pixmap.scaled(int(image_width), int(image_height), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            )
-        self.update()
-
-    def paintEvent(self, _event):
-        if not self.paths:
-            return
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        count = min(len(self._scaled_pixmaps), 5)
-        if self.compact:
-            dx, dy, margin = 10, 6, 3
-        else:
-            dx, dy, margin = 15, 10, 12
-        image_width = self.width() - (count - 1) * dx - (margin * 2)
-        image_height = self.height() - (count - 1) * dy - (margin * 2)
-        if image_width <= 0 or image_height <= 0:
-            return
-        total_width = image_width + (count - 1) * dx
-        total_height = image_height + (count - 1) * dy
-        start_x = (self.width() - total_width) / 2
-        start_y = (self.height() - total_height) / 2 + (count - 1) * dy
-        for index, pixmap in enumerate(self._scaled_pixmaps[:count]):
-            if pixmap.isNull():
-                continue
-            slot_x = start_x + index * dx
-            slot_y = start_y - index * dy
-            img_x = slot_x + (image_width - pixmap.width()) / 2
-            img_y = slot_y + (image_height - pixmap.height()) / 2
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255))
-            painter.drawRoundedRect(int(img_x) - 4, int(img_y) - 4, pixmap.width() + 8, pixmap.height() + 8, 3, 3)
-            painter.drawPixmap(int(img_x), int(img_y), pixmap)
 
 
 class SelectedPreviewWidget(QWidget):
@@ -200,7 +115,8 @@ class ForgePreviewUI(QFrame):
         super().__init__(parent)
         self.setObjectName('rightPanel')
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.setMinimumWidth(260)
+        self.setFixedWidth(270)
+        self.paths = []
         self._selected_path = ''
         self._selected_pixmap = QPixmap()
         self._image_window = FramelessImageWindow()
@@ -209,9 +125,11 @@ class ForgePreviewUI(QFrame):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(10)
 
-        self.top_glass = self._create_glass(layout, 1)
+        self.top_glass = self._create_glass(layout, 0)
         self.top_glass.setObjectName('previewTopPanel')
-        self.mid_glass = self._create_glass(layout, 2)
+        self.top_glass.setMinimumHeight(155)
+        self.top_glass.setMaximumHeight(205)
+        self.mid_glass = self._create_glass(layout, 1)
         self.mid_glass.setObjectName('previewMidPanel')
         self.bottom_glass = SignatureUI(self)
         layout.addWidget(self.bottom_glass, 0)
@@ -223,7 +141,14 @@ class ForgePreviewUI(QFrame):
         self.selected_preview.clicked.connect(self._open_frameless_preview)
 
         self.top_glass.layout().addWidget(self.fan_widget)
-        self.mid_glass.layout().addWidget(self.selected_preview, 1)
+        self.selected_preview.hide()
+        self.file_list = FileCardList(self.mid_glass)
+        self.file_list.setObjectName('fileList')
+        self.mid_glass.layout().addWidget(self.file_list)
+        self.file_list.currentRowChanged.connect(self._select_row)
+        self.file_list.itemDoubleClicked.connect(lambda _item: self._open_frameless_preview())
+        self.fan_widget.step_requested.connect(self._step)
+        self.fan_widget.sort_requested.connect(self._open_frameless_preview)
         self.retranslate_ui()
 
     def _create_glass(self, parent_layout, stretch: int) -> QFrame:
@@ -231,7 +156,7 @@ class ForgePreviewUI(QFrame):
         frame.setObjectName('glassPanel')
         frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         layout = QVBoxLayout(frame)
-        layout.setContentsMargins(14, 14, 14, 14)
+        layout.setContentsMargins(8, 8, 8, 8)
         parent_layout.addWidget(frame, stretch)
         return frame
 
@@ -240,10 +165,30 @@ class ForgePreviewUI(QFrame):
         self.selected_preview.update()
 
     def update_context_files(self, paths: list[str]):
-        self.fan_widget.set_images(paths)
+        self.paths = [str(path) for path in paths if Path(path).suffix.lower() in IMAGE_EXTENSIONS]
+        row = self.paths.index(self._selected_path) if self._selected_path in self.paths else (0 if self.paths else -1)
+        with QSignalBlocker(self.file_list):
+            self.file_list.set_paths(self.paths)
+            self.file_list.setCurrentRow(row)
+        self.fan_widget.set_images(self.paths, max(0, row))
+        self.select_file(self.paths[row] if row >= 0 else '')
+
+    def _select_row(self, row):
+        if 0 <= row < len(self.paths):
+            self.select_file(self.paths[row])
+
+    def _step(self, delta):
+        if self.paths:
+            self.file_list.setCurrentRow(max(0, min(len(self.paths)-1, self.file_list.currentRow()+delta)))
 
     def select_file(self, path: str):
+        path = str(path) if path else ''
         self._selected_path = path
+        row = self.paths.index(path) if path in self.paths else -1
+        with QSignalBlocker(self.file_list):
+            self.file_list.setCurrentRow(row)
+        if row >= 0:
+            self.fan_widget.set_current(row)
         if not path:
             self._selected_pixmap = QPixmap()
             self.selected_preview.clear_pixmap()
