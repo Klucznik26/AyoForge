@@ -53,13 +53,37 @@ class SettingsUI(QFrame):
             w, h = size.width(), size.height()
             image = QImage(w, h, QImage.Format.Format_RGB32)
             rng = Random(2601)
-            grain = [rng.uniform(-1, 1) for _ in range(w)]
+            # Multi-scale height field: broad dents, smaller pits and fine grain.
+            from math import floor
+            def noise_grid(step):
+                cols = w // step + 3
+                rows = h // step + 3
+                grid = [[rng.uniform(-1, 1) for _ in range(cols)] for _ in range(rows)]
+                def sample(x, y):
+                    gx, gy = x / step + 1, y / step + 1
+                    ix, iy = floor(gx), floor(gy)
+                    fx, fy = gx - ix, gy - iy
+                    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+                    a = grid[iy][ix] * (1 - fx) + grid[iy][ix + 1] * fx
+                    b = grid[iy + 1][ix] * (1 - fx) + grid[iy + 1][ix + 1] * fx
+                    return a * (1 - fy) + b * fy
+                return sample
+
+            coarse = noise_grid(13)
+            medium = noise_grid(5)
+            fine = noise_grid(2)
+            def relief(x, y):
+                return 2.8 * coarse(x, y) + 1.5 * medium(x, y) + .55 * fine(x, y)
+
             for y in range(h):
                 for x in range(w):
                     u = x / max(1, w - 1)
-                    light = 31 + 19 * (1 - abs(u - .34) / .66)
-                    rough = rng.gauss(0, 7) + grain[x] * 3
-                    v = max(13, min(85, round(light + rough)))
+                    base = 41 + 17 * (1 - abs(u - .34) / .66)
+                    height = relief(x, y)
+                    # Directional illumination makes ridges and cavities visible.
+                    slope = relief(x - 1, y - 1) - relief(x + 1, y + 1)
+                    rough = 24 * slope + 7 * height + rng.gauss(0, 3.2)
+                    v = max(12, min(133, round(base + rough)))
                     image.setPixelColor(x, y, QColor(v, v + 2, v + 4))
             self._tungsten_cache = QPixmap.fromImage(image)
             self._tungsten_size = QSize(size)
