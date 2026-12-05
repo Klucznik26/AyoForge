@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox, QFrame, QHBoxLayou
 from core.forge_settings_logic import SettingsLogic
 from core.forge_theme_selector_logic import ThemeSelectorLogic
 from core.forge_toolbox_logic import ForgeToolboxLogic
+from gui.forge_mode_selector_ui import ForgeModeSelector
 
 
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.tiff', '.gif', '.avif', '.heic', '.heif', '.svg', '.ico'}
@@ -398,7 +399,9 @@ class ForgeToolboxUI(QFrame):
 
     def _build_duplicates_view(self):
         layout = self.bottom_panel.layout()
-        mode = QComboBox(self.bottom_panel)
+        mode = ForgeModeSelector(self.bottom_panel)
+        mode.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        mode.setMinimumContentsLength(8)
         for key, label in [('exact', 'Exact files'), ('pixels', 'Identical pixels'),
                            ('visual', 'Visual duplicates'), ('similar', 'Similar images')]:
             mode.addItem(SettingsLogic.tr('analysis_' + key, label), key)
