@@ -12,7 +12,7 @@ from core.forge_toolbox_logic import ForgeToolboxLogic
 
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.tiff', '.gif', '.avif', '.heic', '.heif', '.svg', '.ico'}
 TOP_PANEL_HEIGHT = 138
-MIDDLE_PANEL_HEIGHT = 274
+MIDDLE_PANEL_HEIGHT = 240
 BOTTOM_PANEL_HEIGHT = 174
 
 
@@ -186,6 +186,8 @@ class ForgeToolboxUI(QFrame):
         self.top_panel.setObjectName('modeSection')
         self.middle_panel = self._create_section()
         self.middle_panel.setObjectName('analysisSection')
+        self.middle_panel.layout().setContentsMargins(8, 8, 8, 8)
+        self.middle_panel.layout().setSpacing(6)
         self.bottom_panel = self._create_section()
         self.bottom_panel.setObjectName('operationsSection')
 
@@ -243,7 +245,6 @@ class ForgeToolboxUI(QFrame):
         self.middle_panel.layout().addWidget(self.btn_sort)
         self.middle_panel.layout().addWidget(self.btn_merge_catalogs)
         self.middle_panel.layout().addWidget(self.btn_rename)
-        self.middle_panel.layout().addStretch()
 
         layout.addWidget(self.top_label)
         layout.addWidget(self.top_panel)
@@ -282,6 +283,7 @@ class ForgeToolboxUI(QFrame):
         button.setCheckable(True)
         if choice_button:
             button.setProperty('choiceButton', True)
+        button.setStyleSheet('padding: 2px 3px;')
         button.setMinimumHeight(29)
         button.setMaximumHeight(29)
         return button
@@ -521,7 +523,7 @@ class ForgeToolboxUI(QFrame):
         self._update_mode_labels(self.mode_switch.is_copy_mode())
         self.btn_scan.setText(SettingsLogic.tr('toolbox_scan_action', 'Przeszukaj'))
         self.btn_duplicates.setText(SettingsLogic.tr('toolbox_duplicates_action', 'Wskaż duplikaty'))
-        self.btn_integrity.setText(SettingsLogic.tr('toolbox_integrity_action', 'Check integrity'))
+        self.btn_integrity.setText(SettingsLogic.tr('toolbox_integrity_action', 'Integrity check'))
         self.btn_sort.setText(SettingsLogic.tr('toolbox_sort_action', 'Posortuj'))
         self.btn_merge_catalogs.setText(SettingsLogic.tr('toolbox_merge_catalogs_action', 'Scal katalogi'))
         self.btn_rename.setText(SettingsLogic.tr('toolbox_rename_action', 'Zmień nazwę'))
