@@ -11,12 +11,12 @@ from core.forge_toolbox_logic import ForgeToolboxLogic
 
 
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.tiff', '.gif', '.avif', '.heic', '.heif', '.svg', '.ico'}
-TOP_PANEL_HEIGHT = 138
-MIDDLE_PANEL_HEIGHT = 240
+TOP_PANEL_HEIGHT = 100
+MIDDLE_PANEL_HEIGHT = 250
 BOTTOM_PANEL_HEIGHT = 174
 
 
-class AnimatedVerticalSwitch(QWidget):
+class AnimatedHorizontalSwitch(QWidget):
     toggled = Signal(bool)
 
     def __init__(self, parent=None):
@@ -28,7 +28,7 @@ class AnimatedVerticalSwitch(QWidget):
         self._animation.setDuration(260)
         self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedSize(30, 61)
+        self.setFixedSize(58, 28)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -50,13 +50,16 @@ class AnimatedVerticalSwitch(QWidget):
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # Rotate the original glass switch; reverse travel so copy is on the left.
+        painter.translate(self.width(), 0)
+        painter.rotate(90)
 
-        outer_rect = QRectF(3.0, 2.0, self.width() - 6.0, self.height() - 4.0)
-        track_rect = QRectF(5.0, 4.0, self.width() - 10.0, self.height() - 8.0)
+        outer_rect = QRectF(3.0, 2.0, self.height() - 6.0, self.width() - 4.0)
+        track_rect = QRectF(5.0, 4.0, self.height() - 10.0, self.width() - 8.0)
         knob_size = 16.0
         travel = max(0.0, track_rect.height() - knob_size - 4.0)
         knob_x = track_rect.x() + (track_rect.width() - knob_size) / 2.0
-        knob_y = track_rect.y() + 2.0 + (travel * self._position)
+        knob_y = track_rect.y() + 2.0 + (travel * (1.0 - self._position))
 
         neon = QColor('#04E38A')
         glow_strength = 1.0 if self._copy_mode else (0.35 if self._hovered else 0.0)
@@ -194,6 +197,8 @@ class ForgeToolboxUI(QFrame):
         self.top_label = self._create_section_label()
         self.middle_label = self._create_section_label()
         self.bottom_label = self._create_section_label()
+        for label in (self.top_label, self.middle_label, self.bottom_label):
+            label.setMinimumHeight(18)
 
         self.btn_select_directory = QPushButton()
         self.btn_select_directory.setObjectName('runButton')
@@ -203,27 +208,25 @@ class ForgeToolboxUI(QFrame):
         self.top_panel.layout().addWidget(self.btn_select_directory)
         self.mode_label_copy = QLabel()
         self.mode_label_copy.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.mode_switch = AnimatedVerticalSwitch(self.top_panel)
+        self.mode_switch = AnimatedHorizontalSwitch(self.top_panel)
         self.mode_switch.toggled.connect(self._update_mode_labels)
         self.mode_switch.toggled.connect(self.operation_mode_changed.emit)
         self.mode_label_move = QLabel()
         self.mode_label_move.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        mode_labels = QVBoxLayout()
-        mode_labels.setContentsMargins(0, 0, 0, 0)
-        mode_labels.setSpacing(0)
-        mode_labels.addWidget(self.mode_label_copy, 0, Qt.AlignmentFlag.AlignVCenter)
-        mode_labels.addStretch()
-        mode_labels.addWidget(self.mode_label_move, 0, Qt.AlignmentFlag.AlignVCenter)
-
+        self.top_panel.layout().setContentsMargins(8, 8, 8, 8)
+        self.top_panel.layout().setSpacing(6)
         mode_row = QHBoxLayout()
         mode_row.setContentsMargins(0, 0, 0, 0)
-        mode_row.setSpacing(10)
-        mode_row.addStretch()
+        mode_row.setSpacing(3)
+        for label in (self.mode_label_copy, self.mode_label_move):
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            font = label.font()
+            font.setPixelSize(11)
+            label.setFont(font)
+        mode_row.addWidget(self.mode_label_copy, 1)
         mode_row.addWidget(self.mode_switch, 0, Qt.AlignmentFlag.AlignCenter)
-        mode_row.addLayout(mode_labels, 1)
-        mode_row.addStretch()
+        mode_row.addWidget(self.mode_label_move, 1)
         self.top_panel.layout().addLayout(mode_row)
-        self.top_panel.layout().addStretch()
 
         self.btn_scan = self._create_action_button(choice_button=True)
         self.btn_duplicates = self._create_action_button(choice_button=True)
@@ -523,7 +526,11 @@ class ForgeToolboxUI(QFrame):
         self._update_mode_labels(self.mode_switch.is_copy_mode())
         self.btn_scan.setText(SettingsLogic.tr('toolbox_scan_action', 'Przeszukaj'))
         self.btn_duplicates.setText(SettingsLogic.tr('toolbox_duplicates_action', 'Wskaż duplikaty'))
-        self.btn_integrity.setText(SettingsLogic.tr('toolbox_integrity_action', 'Integrity check'))
+        integrity_label = SettingsLogic.tr('toolbox_integrity_action', 'Integrity check')
+        if integrity_label in ('Sprawdź integralność', 'Spr. Integralność'):
+            integrity_label = 'Spr. Integralność'
+        self.btn_integrity.setText(integrity_label)
+        self.btn_integrity.setToolTip(integrity_label)
         self.btn_sort.setText(SettingsLogic.tr('toolbox_sort_action', 'Posortuj'))
         self.btn_merge_catalogs.setText(SettingsLogic.tr('toolbox_merge_catalogs_action', 'Scal katalogi'))
         self.btn_rename.setText(SettingsLogic.tr('toolbox_rename_action', 'Zmień nazwę'))
