@@ -464,6 +464,8 @@ class ForgeToolboxUI(QFrame):
         self.btn_select_directory.setToolTip(path)
         self.source_directory_changed.emit(path)
         self.merge_directories_changed.emit([])
+        if path and not self._active_action:
+            self._set_active_action('scan')
 
     def retranslate_ui(self):
         self.top_label.setText(SettingsLogic.tr('toolbox_section_mode', 'TRYB'))
