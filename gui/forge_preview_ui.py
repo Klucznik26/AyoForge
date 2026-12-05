@@ -117,7 +117,7 @@ class ForgePreviewUI(QFrame):
         super().__init__(parent)
         self.setObjectName('rightPanel')
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.setFixedWidth(270)
+        self.setMinimumWidth(260)
         self.paths = []
         self._selected_path = ''
         self._selected_pixmap = QPixmap()

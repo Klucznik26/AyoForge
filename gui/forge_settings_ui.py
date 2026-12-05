@@ -19,7 +19,7 @@ class SettingsUI(QFrame):
         self.setObjectName('narrowPanel')
         self.setFixedWidth(60)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 10, 0, 10)
+        layout.setContentsMargins(0, 20, 0, 20)
         layout.setSpacing(20)
 
         self.btn_logo = self._create_button()
@@ -44,7 +44,7 @@ class SettingsUI(QFrame):
     def _create_button(self) -> QPushButton:
         button = QPushButton()
         button.setObjectName('iconButton')
-        button.setFixedSize(55, 55)
+        button.setFixedSize(44, 44)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         return button
 
@@ -61,7 +61,7 @@ class SettingsUI(QFrame):
         cropped = crop_alpha_pixmap(QPixmap(str(path)))
         if not cropped.isNull():
             button.setIcon(QIcon(cropped))
-            button.setIconSize(QSize(48, 48))
+            button.setIconSize(QSize(40, 40))
 
     def _set_logo_icon(self, button: QPushButton):
         path = Path(__file__).resolve().parent.parent / 'assets' / 'ayoforge.png'
@@ -69,7 +69,7 @@ class SettingsUI(QFrame):
             pixmap = QPixmap(str(path))
             if not pixmap.isNull():
                 button.setIcon(QIcon(pixmap))
-                button.setIconSize(QSize(48, 48))
+                button.setIconSize(QSize(40, 40))
                 return
         button.setText('A')
 

@@ -177,8 +177,8 @@ class ForgeToolboxUI(QFrame):
         self.btn_rename = None
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(15, 10, 15, 10)
-        layout.setSpacing(10)
+        layout.setContentsMargins(10, 15, 10, 10)
+        layout.setSpacing(8)
 
         self.top_panel = self._create_section()
         self.top_panel.setObjectName('modeSection')
@@ -245,7 +245,7 @@ class ForgeToolboxUI(QFrame):
         layout.addWidget(self.middle_label)
         layout.addWidget(self.middle_panel)
         layout.addWidget(self.bottom_label)
-        layout.addWidget(self.bottom_panel)
+        layout.addWidget(self.bottom_panel, 1)
 
         self._apply_fixed_section_sizes()
         self._update_action_buttons_state()
@@ -268,7 +268,8 @@ class ForgeToolboxUI(QFrame):
     def _apply_fixed_section_sizes(self):
         self.top_panel.setFixedHeight(TOP_PANEL_HEIGHT)
         self.middle_panel.setFixedHeight(MIDDLE_PANEL_HEIGHT)
-        self.bottom_panel.setFixedHeight(BOTTOM_PANEL_HEIGHT)
+        self.bottom_panel.setMinimumHeight(100)
+        self.bottom_panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     def _create_action_button(self, choice_button: bool = False) -> QPushButton:
         button = QPushButton()

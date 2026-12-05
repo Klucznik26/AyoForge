@@ -88,8 +88,8 @@ class ForgeStageUI(QFrame):
         self._busy = False
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 10, 18, 10)
-        layout.setSpacing(12)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(10)
 
         self.header_panel = self._create_glass_panel()
         self.header_panel.setObjectName('workspaceHeroPanel')
@@ -104,8 +104,8 @@ class ForgeStageUI(QFrame):
         self.pipeline_panel.layout().setContentsMargins(5, 5, 5, 5)
         self.pipeline_actions = QWidget(self.pipeline_panel)
         self.pipeline_actions_layout = QGridLayout(self.pipeline_actions)
-        self.pipeline_actions_layout.setContentsMargins(0, -3, 0, 3)
-        self.pipeline_actions_layout.setHorizontalSpacing(20)
+        self.pipeline_actions_layout.setContentsMargins(0, 0, 0, 0)
+        self.pipeline_actions_layout.setHorizontalSpacing(10)
         self.pipeline_actions_layout.setVerticalSpacing(4)
         self.delete_button = QPushButton()
         self.delete_button.setObjectName('runButton')
@@ -159,6 +159,9 @@ class ForgeStageUI(QFrame):
         self.create_folder_button.setMaximumHeight(31)
         self.create_folder_button.setStyleSheet('font-size: 12px;')
         self.create_folder_button.clicked.connect(self._create_folder)
+        for column in range(3):
+            self.pipeline_actions_layout.setColumnStretch(column, 1)
+            self.pipeline_actions_layout.setColumnMinimumWidth(column, 0)
         action_buttons = [
             self.delete_button,
             self.move_button,
@@ -172,6 +175,7 @@ class ForgeStageUI(QFrame):
             self.history_button,
         ]
         for index, button in enumerate(action_buttons):
+            button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             self.pipeline_actions_layout.addWidget(button, index // 3, index % 3)
         self.include_subdirectories_checkbox = QCheckBox(self.pipeline_panel)
         self.include_subdirectories_checkbox.toggled.connect(self.set_include_subdirectories)
@@ -208,7 +212,7 @@ class ForgeStageUI(QFrame):
         panel = QFrame(self)
         panel.setObjectName('glassPanel')
         panel_layout = QVBoxLayout(panel)
-        panel_layout.setContentsMargins(18, 18, 18, 18)
+        panel_layout.setContentsMargins(8, 8, 8, 8)
         panel_layout.setSpacing(10)
         return panel
 

@@ -11,13 +11,14 @@ from gui.forge_toolbox_ui import ForgeToolboxUI
 
 
 class ForgeWorkspaceUI(QWidget):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, preview_width=270):
         super().__init__(parent)
         self.setObjectName('main_widget')
         self.settings_ui = SettingsUI(self)
         self.toolbox_ui = ForgeToolboxUI(self)
         self.stage_ui = ForgeStageUI(self)
         self.preview_ui = ForgePreviewUI(self)
+        self.preview_ui.setFixedWidth(max(260, int(preview_width)))
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -26,7 +27,7 @@ class ForgeWorkspaceUI(QWidget):
         layout.addWidget(self.settings_ui)
         layout.addWidget(self.toolbox_ui)
         layout.addWidget(self.stage_ui, 1)
-        layout.addWidget(self.preview_ui)
+        layout.addWidget(self.preview_ui, 0)
 
         self.toolbox_ui.source_directory_changed.connect(self.stage_ui.set_source_directory)
         self.toolbox_ui.action_selected.connect(self.preview_ui.set_scan_mode)
