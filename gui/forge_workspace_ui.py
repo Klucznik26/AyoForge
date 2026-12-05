@@ -1,10 +1,11 @@
 from pathlib import Path
 
-from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QMessageBox, QWidget
 from core.forge_file_scan_logic import IMAGE_EXTENSIONS
 from core.forge_settings_logic import SettingsLogic
 
 from gui.forge_preview_ui import ForgePreviewUI
+from gui.forge_silver_orbit_ui import install_silver_orbit
 from gui.forge_settings_ui import SettingsUI
 from gui.forge_stage_ui import ForgeStageUI
 from gui.forge_toolbox_ui import ForgeToolboxUI
@@ -13,6 +14,7 @@ from gui.forge_toolbox_ui import ForgeToolboxUI
 class ForgeWorkspaceUI(QWidget):
     def __init__(self, parent=None, *, preview_width=270):
         super().__init__(parent)
+        install_silver_orbit(QApplication.instance())
         self.setObjectName('main_widget')
         self.settings_ui = SettingsUI(self)
         self.toolbox_ui = ForgeToolboxUI(self)

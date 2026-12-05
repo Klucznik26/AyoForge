@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 
-APP_VERSION = '1.0.1'
+APP_VERSION = '1.4.9'
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = PROJECT_ROOT / 'config' / 'config.json'
 LEGACY_CONFIG_PATH = PROJECT_ROOT / 'config.json'

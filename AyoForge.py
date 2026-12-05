@@ -28,10 +28,12 @@ def main():
     from core.forge_settings_logic import APP_VERSION, SettingsLogic
     from core.forge_theme_selector_logic import ThemeSelectorLogic
     from gui.forge_main_ui import MainUI
+    from gui.forge_silver_orbit_ui import install_silver_orbit
 
     app = QApplication(sys.argv)
     app.setApplicationName('AyoFORGE')
     app.setApplicationVersion(APP_VERSION)
+    install_silver_orbit(app)
 
     font = app.font()
     font.setFamilies(['DejaVu Sans', 'Noto Sans', 'Liberation Sans', font.family()])

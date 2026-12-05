@@ -124,10 +124,7 @@ class SilverOrbitController(QObject):
 
     @staticmethod
     def _eligible(widget):
-        return isinstance(widget, (QPushButton, QToolButton)) or (
-            isinstance(widget, QAbstractButton)
-            and bool(widget.property("sortCircularOrbit"))
-        )
+        return isinstance(widget, QAbstractButton)
 
     def _stop(self):
         self._timer.stop()
@@ -195,5 +192,7 @@ class SilverOrbitController(QObject):
 
 
 def install_silver_orbit(app):
-    if getattr(app, "_ayosort_silver_orbit", None) is None:
-        app._ayosort_silver_orbit = SilverOrbitController(app)
+    if app is None:
+        return
+    if getattr(app, "_ayoforge_silver_orbit", None) is None:
+        app._ayoforge_silver_orbit = SilverOrbitController(app)
