@@ -1,6 +1,5 @@
 import shutil
 from datetime import datetime
-from math import ceil
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -32,6 +31,7 @@ from core.forge_file_scan_logic import ForgeFileScanLogic, IMAGE_EXTENSIONS
 from core.forge_history_logic import ForgeHistoryLogic
 from core.forge_operations_logic import ForgeOperationsLogic, OperationResult
 from core.forge_settings_logic import SettingsLogic
+from gui.forge_preview_ui import SelectedPreviewWidget
 from gui.forge_stage_dialogs_ui import (
     ConfirmDialog,
     DestinationDialog,
@@ -52,12 +52,18 @@ class ForgeStageUI(QFrame):
     preview_files_changed = Signal(list)
     preview_file_selected = Signal(str)
     busy_changed = Signal(bool)
+    files_dropped = Signal(list)
+    scan_select_all = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName('stageColumn')
-        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._source_directory = ''
+        self._dropped_files = None
+        self._scan_targets = []
+        self._scan_preview = None
+        self.setAcceptDrops(True)
         self._active_action = ''
         self._sort_mode = 'extension'
         self._rename_mode = 'single'
@@ -185,15 +191,13 @@ class ForgeStageUI(QFrame):
         self.output_content_layout.setSpacing(8)
         self.output_panel.layout().addWidget(self.output_content, 1)
 
-        self.header_panel.setFixedHeight(STAGE_TOP_PANEL_HEIGHT)
+        self.header_panel.setMinimumHeight(STAGE_TOP_PANEL_HEIGHT)
         self.pipeline_panel.setFixedHeight(STAGE_MIDDLE_PANEL_HEIGHT)
         self.output_panel.setFixedHeight(STAGE_BOTTOM_PANEL_HEIGHT)
 
-        layout.addWidget(self.header_panel)
+        layout.addWidget(self.header_panel, 1)
         layout.addWidget(self.pipeline_panel)
         layout.addWidget(self.output_panel)
-        layout.addStretch()
-
         self._load_folder_icon()
         self.retranslate_ui()
 
@@ -209,6 +213,8 @@ class ForgeStageUI(QFrame):
         return panel
 
     def _clear_content(self):
+        self._scan_preview = None
+        self._scan_targets = []
         layout = self.header_content_layout
         while layout.count():
             item = layout.takeAt(0)
@@ -251,6 +257,7 @@ class ForgeStageUI(QFrame):
         if self._source_directory == path:
             return
         self._source_directory = path
+        self._dropped_files = None
         self._selected_sort_category = None
         self._duplicate_group_index = 0
         self._selected_duplicate_paths.clear()
@@ -335,41 +342,40 @@ class ForgeStageUI(QFrame):
         if not files:
             self._build_placeholder(SettingsLogic.tr('stage_no_images'))
             return
-
-        table = QTableWidget(ceil(len(files) / 2), 2, self.header_panel)
-        table.setObjectName('stageFileTable')
-        table.verticalHeader().hide()
-        table.horizontalHeader().hide()
-        table.setShowGrid(False)
-        table.setAlternatingRowColors(False)
-        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
-        table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-
-        for index, path in enumerate(files):
-            item = QTableWidgetItem(path.name)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
-            item.setCheckState(Qt.CheckState.Unchecked)
-            item.setData(Qt.ItemDataRole.UserRole, str(path))
-            table.setItem(index // 2, index % 2, item)
-
-        table.resizeColumnsToContents()
-        table.horizontalHeader().setStretchLastSection(True)
-        table.cellClicked.connect(self._handle_scan_table_click)
-        self.header_content_layout.addWidget(table)
+        self._scan_preview = SelectedPreviewWidget(self.header_content)
+        self.header_content_layout.addWidget(self._scan_preview, 1)
         self.preview_files_changed.emit([str(path) for path in files])
-        self._set_selected_file(str(files[0]) if files else '')
+        selected = self._current_selected_path
+        self._set_selected_file(selected if selected in {str(p) for p in files} else str(files[0]))
 
-    def _handle_scan_table_click(self, row: int, column: int):
-        table = self.sender()
-        if table is None:
-            return
-        item = table.item(row, column)
-        if item is None:
-            return
-        path = item.data(Qt.ItemDataRole.UserRole)
-        if path:
+    def set_preview_selection(self, path: str):
+        if self._active_action == 'scan' and not self._busy:
             self._set_selected_file(path)
+            self._update_status_labels()
+
+    def set_scan_targets(self, paths: list):
+        self._scan_targets = list(paths) if self._active_action == 'scan' else []
+
+    def set_dropped_files(self, paths):
+        self._dropped_files = list(paths) if paths is not None else None
+        self._name_filter = ''
+        self._current_selected_path = ''
+        self._refresh_content()
+
+    def dragEnterEvent(self, event):
+        if not self._busy and event.mimeData().hasUrls() and all(u.isLocalFile() for u in event.mimeData().urls()):
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event):
+        if not self._busy and event.mimeData().hasUrls():
+            self.files_dropped.emit([u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()])
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+        else:
+            event.ignore()
 
     def _build_duplicates_view(self):
         groups = self._find_duplicate_groups()
@@ -777,6 +783,11 @@ class ForgeStageUI(QFrame):
         self._refresh_content()
 
     def _build_sort_categories(self) -> dict[str, list[Path]]:
+        if self._dropped_files is not None:
+            categories = {}
+            for path in self._find_image_files():
+                categories.setdefault(self._sort_bucket(path), []).append(path)
+            return dict(sorted(categories.items()))
         return ForgeFileScanLogic.build_sort_categories(
             self._source_directory,
             self._include_subdirectories,
@@ -803,6 +814,9 @@ class ForgeStageUI(QFrame):
         return ForgeFileScanLogic.is_image_readable(path)
 
     def _find_image_files(self) -> list[Path]:
+        if self._dropped_files is not None:
+            files = [Path(p) for p in self._dropped_files if Path(p).is_file() and self._name_filter.lower() in Path(p).name.lower()]
+            return ForgeFileScanLogic.sort_files_for_view(files, self._view_sort_mode)
         return ForgeFileScanLogic.find_image_files(
             self._source_directory,
             self._include_subdirectories,
@@ -826,6 +840,14 @@ class ForgeStageUI(QFrame):
         return {str(path): self._sort_bucket(path) for path in files}
 
     def _find_duplicate_groups(self) -> list[list[Path]]:
+        if self._dropped_files is not None:
+            groups = {}
+            for path in self._find_image_files():
+                try:
+                    groups.setdefault(self._file_hash(path), []).append(path)
+                except OSError:
+                    continue
+            return sorted((g for g in groups.values() if len(g) > 1), key=lambda g: (-len(g), str(g[0]).lower()))
         return ForgeFileScanLogic.find_duplicate_groups(
             self._source_directory,
             self._include_subdirectories,
@@ -1027,6 +1049,8 @@ class ForgeStageUI(QFrame):
 
     def _set_selected_file(self, path: str):
         self._current_selected_path = path or ''
+        if self._scan_preview is not None:
+            self._scan_preview.set_pixmap(QPixmap(path) if path else QPixmap())
         self.preview_file_selected.emit(self._current_selected_path)
         self._rebuild_output_metadata()
 
@@ -1112,13 +1136,7 @@ class ForgeStageUI(QFrame):
         targets: list[Path] = []
 
         if self._active_action == 'scan':
-            table = self.header_content.findChild(QTableWidget, 'stageFileTable')
-            if table is not None:
-                for row in range(table.rowCount()):
-                    for column in range(table.columnCount()):
-                        item = table.item(row, column)
-                        if item is not None and item.checkState() == Qt.CheckState.Checked:
-                            targets.append(Path(item.data(Qt.ItemDataRole.UserRole)))
+            targets.extend(Path(path) for path in self._scan_targets if Path(path).is_file())
         if self._active_action == 'duplicates':
             for path in sorted(self._selected_duplicate_paths):
                 targets.append(Path(path))
@@ -1321,13 +1339,7 @@ class ForgeStageUI(QFrame):
             self._refresh_content()
             return
         if self._active_action == 'scan':
-            table = self.header_content.findChild(QTableWidget, 'stageFileTable')
-            if table is not None:
-                for row in range(table.rowCount()):
-                    for column in range(table.columnCount()):
-                        item = table.item(row, column)
-                        if item is not None:
-                            item.setCheckState(Qt.CheckState.Checked)
+            self.scan_select_all.emit()
             return
         for listing in self.header_content.findChildren(QListWidget):
             if listing.property('selectionContext') == 'rename_multi':

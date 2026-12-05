@@ -1,4 +1,8 @@
-from PySide6.QtWidgets import QHBoxLayout, QWidget
+from pathlib import Path
+
+from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QWidget
+from core.forge_file_scan_logic import IMAGE_EXTENSIONS
+from core.forge_settings_logic import SettingsLogic
 
 from gui.forge_preview_ui import ForgePreviewUI
 from gui.forge_settings_ui import SettingsUI
@@ -25,6 +29,7 @@ class ForgeWorkspaceUI(QWidget):
         layout.addWidget(self.preview_ui)
 
         self.toolbox_ui.source_directory_changed.connect(self.stage_ui.set_source_directory)
+        self.toolbox_ui.action_selected.connect(self.preview_ui.set_scan_mode)
         self.toolbox_ui.action_selected.connect(self.stage_ui.set_active_action)
         self.toolbox_ui.sort_mode_selected.connect(self.stage_ui.set_sort_mode)
         self.toolbox_ui.rename_mode_selected.connect(self.stage_ui.set_rename_mode)
@@ -34,6 +39,26 @@ class ForgeWorkspaceUI(QWidget):
         self.stage_ui.preview_files_changed.connect(self.preview_ui.update_context_files)
         self.stage_ui.preview_file_selected.connect(self.preview_ui.select_file)
         self.stage_ui.busy_changed.connect(self._set_busy_state)
+        self.preview_ui.file_selected.connect(self.stage_ui.set_preview_selection)
+        self.preview_ui.selection_changed.connect(self.stage_ui.set_scan_targets)
+        self.stage_ui.scan_select_all.connect(self.preview_ui.select_all)
+        self.stage_ui.files_dropped.connect(self._load_drop)
+
+    def _load_drop(self, paths):
+        entries = list(dict.fromkeys(Path(p) for p in paths))
+        if not entries:
+            return
+        if len(entries) == 1 and entries[0].is_dir():
+            source, selected = entries[0], None
+        elif all(p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS for p in entries) and len({p.parent for p in entries}) == 1:
+            source, selected = entries[0].parent, [str(p) for p in entries]
+        else:
+            QMessageBox.information(self, SettingsLogic.tr('app_name'), SettingsLogic.tr('stage_drop_scope', 'Drop one folder or image files from one folder.'))
+            return
+        SettingsLogic.set_source_directory(str(source))
+        self.toolbox_ui.set_selected_directory(str(source))
+        self.stage_ui.set_dropped_files(selected)
+        self.toolbox_ui._set_active_action('scan')
 
     def _set_busy_state(self, busy: bool):
         self.settings_ui.setEnabled(not busy)

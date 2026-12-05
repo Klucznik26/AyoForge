@@ -470,22 +470,34 @@ class ThemeSelectorLogic:
             background: transparent;
             border: none;
         }}
+        QTableWidget#stageFileTable QScrollBar:vertical,
+        QTableWidget#stageMetadataTable QScrollBar:vertical,
         QListWidget#fileList QScrollBar:vertical {{
             background: {field_bg};
             width: 8px;
             border: none;
             border-radius: 4px;
         }}
+        QTableWidget#stageFileTable QScrollBar::handle:vertical,
+        QTableWidget#stageMetadataTable QScrollBar::handle:vertical,
         QListWidget#fileList QScrollBar::handle:vertical {{
             background: {theme['accent']};
             border-radius: 4px;
             min-height: 24px;
         }}
+        QTableWidget#stageMetadataTable QScrollBar::add-line:vertical,
+        QTableWidget#stageMetadataTable QScrollBar::sub-line:vertical,
+        QTableWidget#stageFileTable QScrollBar::add-line:vertical,
+        QTableWidget#stageFileTable QScrollBar::sub-line:vertical,
         QListWidget#fileList QScrollBar::add-line:vertical,
         QListWidget#fileList QScrollBar::sub-line:vertical {{
             height: 0px;
             border: none;
         }}
+        QTableWidget#stageMetadataTable QScrollBar::add-page:vertical,
+        QTableWidget#stageMetadataTable QScrollBar::sub-page:vertical,
+        QTableWidget#stageFileTable QScrollBar::add-page:vertical,
+        QTableWidget#stageFileTable QScrollBar::sub-page:vertical,
         QListWidget#fileList QScrollBar::add-page:vertical,
         QListWidget#fileList QScrollBar::sub-page:vertical {{
             background: transparent;

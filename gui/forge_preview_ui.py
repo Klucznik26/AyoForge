@@ -2,7 +2,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QFrame, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QFrame, QSizePolicy, QVBoxLayout, QWidget
 
 from core.forge_settings_logic import SettingsLogic
 from gui.forge_signature_ui import SignatureUI
@@ -111,6 +111,8 @@ class FramelessImageWindow(QWidget):
 
 
 class ForgePreviewUI(QFrame):
+    file_selected = Signal(str)
+    selection_changed = Signal(list)
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName('rightPanel')
@@ -146,6 +148,7 @@ class ForgePreviewUI(QFrame):
         self.file_list.setObjectName('fileList')
         self.mid_glass.layout().addWidget(self.file_list)
         self.file_list.currentRowChanged.connect(self._select_row)
+        self.file_list.itemSelectionChanged.connect(self._emit_selection)
         self.file_list.itemDoubleClicked.connect(lambda _item: self._open_frameless_preview())
         self.fan_widget.step_requested.connect(self._step)
         self.fan_widget.sort_requested.connect(self._open_frameless_preview)
@@ -173,20 +176,32 @@ class ForgePreviewUI(QFrame):
         self.fan_widget.set_images(self.paths, max(0, row))
         self.select_file(self.paths[row] if row >= 0 else '')
 
+    def set_scan_mode(self, action):
+        self.file_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection if action == 'scan' else QAbstractItemView.SelectionMode.SingleSelection)
+
+    def _emit_selection(self):
+        self.selection_changed.emit([self.paths[self.file_list.row(item)] for item in self.file_list.selectedItems() if 0 <= self.file_list.row(item) < len(self.paths)])
+
+    def select_all(self):
+        self.file_list.selectAll()
+        self._emit_selection()
+
     def _select_row(self, row):
         if 0 <= row < len(self.paths):
-            self.select_file(self.paths[row])
+            self.select_file(self.paths[row], sync_list=False)
+            self.file_selected.emit(self.paths[row])
 
     def _step(self, delta):
         if self.paths:
             self.file_list.setCurrentRow(max(0, min(len(self.paths)-1, self.file_list.currentRow()+delta)))
 
-    def select_file(self, path: str):
+    def select_file(self, path: str, sync_list=True):
         path = str(path) if path else ''
         self._selected_path = path
         row = self.paths.index(path) if path in self.paths else -1
-        with QSignalBlocker(self.file_list):
-            self.file_list.setCurrentRow(row)
+        if sync_list and self.file_list.currentRow() != row:
+            with QSignalBlocker(self.file_list):
+                self.file_list.setCurrentRow(row)
         if row >= 0:
             self.fan_widget.set_current(row)
         if not path:
