@@ -2,7 +2,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QFrame, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea, QSizePolicy, QSlider, QVBoxLayout, QWidget
 
 from core.forge_settings_logic import SettingsLogic
 from gui.forge_signature_ui import SignatureUI
@@ -149,6 +149,8 @@ class ForgePreviewUI(QFrame):
         self.mid_glass.layout().addWidget(self.file_list)
         self.file_list.currentRowChanged.connect(self._select_row)
         self.file_list.itemSelectionChanged.connect(self._emit_selection)
+        self.file_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.file_list.customContextMenuRequested.connect(self._context_menu)
         self.file_list.itemDoubleClicked.connect(lambda _item: self._open_frameless_preview())
         self.fan_widget.step_requested.connect(self._step)
         self.fan_widget.sort_requested.connect(self._open_frameless_preview)
@@ -178,6 +180,71 @@ class ForgePreviewUI(QFrame):
 
     def set_scan_mode(self, action):
         self.file_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection if action == 'scan' else QAbstractItemView.SelectionMode.SingleSelection)
+
+    def _context_menu(self, pos):
+        paths = [self.paths[self.file_list.row(item)] for item in self.file_list.selectedItems()
+                 if 0 <= self.file_list.row(item) < len(self.paths)]
+        if len(paths) != 2:
+            return
+        menu = QMenu(self.file_list)
+        compare = menu.addAction(SettingsLogic.tr('analysis_compare', 'Compare images'))
+        if menu.exec(self.file_list.viewport().mapToGlobal(pos)) == compare:
+            self._compare_images(paths)
+
+    def _compare_images(self, paths):
+        dialog = QDialog(self)
+        dialog.setWindowTitle(SettingsLogic.tr('analysis_compare', 'Compare images'))
+        dialog.resize(1000, 650)
+        layout = QVBoxLayout(dialog)
+        panes = QHBoxLayout()
+        layout.addLayout(panes, 1)
+        images = []
+        for path in paths:
+            column = QVBoxLayout()
+            image = QPixmap(path)
+            name = QLabel(f"{Path(path).name} — {image.width()} × {image.height()}")
+            name.setWordWrap(True)
+            column.addWidget(name)
+            scroll = QScrollArea(dialog)
+            scroll.setWidgetResizable(False)
+            scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label = QLabel()
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            scroll.setWidget(label)
+            column.addWidget(scroll, 1)
+            panes.addLayout(column, 1)
+            images.append((image, label, scroll))
+        zoom = QSlider(Qt.Orientation.Horizontal)
+        zoom.setRange(10, 300)
+        zoom.setValue(100)
+        percent = QLabel()
+        controls = QHBoxLayout()
+        controls.addWidget(percent)
+        controls.addWidget(zoom, 1)
+        close = QPushButton(SettingsLogic.tr('exit', 'Close'))
+        close.clicked.connect(dialog.accept)
+        controls.addWidget(close)
+        layout.addLayout(controls)
+
+        def update(value):
+            percent.setText(f"{value}%")
+            for image, label, scroll in images:
+                if image.isNull():
+                    label.setText(SettingsLogic.tr('analysis_unreadable', 'Unreadable'))
+                    label.adjustSize()
+                    continue
+                pixmap = image.scaled(max(1, image.width() * value // 100),
+                                      max(1, image.height() * value // 100),
+                                      Qt.AspectRatioMode.KeepAspectRatio,
+                                      Qt.TransformationMode.SmoothTransformation)
+                label.setPixmap(pixmap)
+                label.resize(pixmap.size())
+        zoom.valueChanged.connect(update)
+        initial = min(100, max(10, min(44000 // max(1, image.width())
+                                       for image, _, _ in images)))
+        zoom.setValue(initial)
+        update(initial)
+        dialog.exec()
 
     def _emit_selection(self):
         self.selection_changed.emit([self.paths[self.file_list.row(item)] for item in self.file_list.selectedItems() if 0 <= self.file_list.row(item) < len(self.paths)])
