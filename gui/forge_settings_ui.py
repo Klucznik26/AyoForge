@@ -82,8 +82,8 @@ class SettingsUI(QFrame):
                     height = relief(x, y)
                     # Directional illumination makes ridges and cavities visible.
                     slope = relief(x - 1, y - 1) - relief(x + 1, y + 1)
-                    rough = 24 * slope + 7 * height + rng.gauss(0, 3.2)
-                    v = max(12, min(133, round(base + rough)))
+                    rough = 12 * slope + 4 * height + rng.gauss(0, 3.2)
+                    v = max(12, min(108, round(base + rough)))
                     image.setPixelColor(x, y, QColor(v, v + 2, v + 4))
             self._tungsten_cache = QPixmap.fromImage(image)
             self._tungsten_size = QSize(size)
