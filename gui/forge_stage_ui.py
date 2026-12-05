@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.forge_image_analysis_logic import duplicate_groups, inspect_image
 from core.forge_dumpster_logic import ForgeDumpsterLogic
 from core.forge_file_scan_logic import ForgeFileScanLogic, IMAGE_EXTENSIONS
 from core.forge_history_logic import ForgeHistoryLogic
@@ -78,6 +79,8 @@ class ForgeStageUI(QFrame):
         self._name_filter = ''
         self._view_sort_mode = 'name_asc'
         self._duplicate_group_index = 0
+        self._analysis_groups = None
+        self._integrity_results = None
         self._selected_duplicate_paths: set[str] = set()
         self._sort_selected_only = False
         self._sort_damaged_separately = True
@@ -261,6 +264,8 @@ class ForgeStageUI(QFrame):
         if self._source_directory == path:
             return
         self._source_directory = path
+        self._analysis_groups = None
+        self._integrity_results = None
         self._dropped_files = None
         self._selected_sort_category = None
         self._duplicate_group_index = 0
@@ -269,6 +274,8 @@ class ForgeStageUI(QFrame):
 
     def set_active_action(self, action: str):
         self._active_action = action
+        self._analysis_groups = None
+        self._integrity_results = None
         if action != 'sort':
             self._selected_sort_category = None
         if action != 'duplicates':
@@ -293,6 +300,8 @@ class ForgeStageUI(QFrame):
 
     def set_include_subdirectories(self, enabled: bool):
         self._include_subdirectories = enabled
+        self._analysis_groups = None
+        self._integrity_results = None
         if self.include_subdirectories_checkbox.isChecked() != enabled:
             self.include_subdirectories_checkbox.blockSignals(True)
             self.include_subdirectories_checkbox.setChecked(enabled)
@@ -325,6 +334,8 @@ class ForgeStageUI(QFrame):
             self._build_scan_view()
         elif self._active_action == 'duplicates':
             self._build_duplicates_view()
+        elif self._active_action == 'integrity':
+            self._build_integrity_view()
         elif self._active_action == 'sort':
             self._build_sort_view()
         elif self._active_action == 'merge':
@@ -383,6 +394,9 @@ class ForgeStageUI(QFrame):
 
     def _build_duplicates_view(self):
         groups = self._find_duplicate_groups()
+        if self._analysis_groups is None:
+            self._build_placeholder(SettingsLogic.tr('analysis_start_hint', 'Choose analysis options and start.'))
+            return
         if not groups:
             self._build_placeholder(SettingsLogic.tr('stage_no_duplicates'))
             return
@@ -486,6 +500,7 @@ class ForgeStageUI(QFrame):
             self._selected_duplicate_paths.discard(path)
         self._update_duplicate_card_states(current_group)
         self._set_selected_file(path)
+        self._update_status_labels()
 
     def _show_previous_duplicate_group(self):
         if self._duplicate_group_index <= 0:
@@ -844,20 +859,43 @@ class ForgeStageUI(QFrame):
         return {str(path): self._sort_bucket(path) for path in files}
 
     def _find_duplicate_groups(self) -> list[list[Path]]:
-        if self._dropped_files is not None:
-            groups = {}
-            for path in self._find_image_files():
-                try:
-                    groups.setdefault(self._file_hash(path), []).append(path)
-                except OSError:
-                    continue
-            return sorted((g for g in groups.values() if len(g) > 1), key=lambda g: (-len(g), str(g[0]).lower()))
-        return ForgeFileScanLogic.find_duplicate_groups(
-            self._source_directory,
-            self._include_subdirectories,
-            self._name_filter,
-            self._view_sort_mode,
-        )
+        return self._analysis_groups or []
+
+    def run_duplicate_analysis(self, mode, threshold):
+        if self._active_action != 'duplicates' or self._busy:
+            return
+        self._analysis_groups = self._run_while_busy(lambda: duplicate_groups(self._find_image_files(), mode, threshold))
+        self._duplicate_group_index = 0
+        self._selected_duplicate_paths.clear()
+        self._refresh_content()
+
+    def run_integrity_analysis(self, full, extension):
+        if self._active_action != 'integrity' or self._busy:
+            return
+        self._integrity_results = self._run_while_busy(lambda: [(p, *inspect_image(p, full, extension)) for p in self._find_image_files()])
+        self._refresh_content()
+
+    def _build_integrity_view(self):
+        if self._integrity_results is None:
+            self._build_placeholder(SettingsLogic.tr('analysis_start_hint', 'Choose analysis options and start.'))
+            return
+        rows = self._integrity_results
+        table = QTableWidget(len(rows), 2, self.header_content)
+        table.setObjectName('stageFileTable')
+        table.setHorizontalHeaderLabels([SettingsLogic.tr('stage_metadata_name', 'Name'), SettingsLogic.tr('analysis_status', 'Status')])
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        table.horizontalHeader().setStretchLastSection(True)
+        for row, (path, status, detail) in enumerate(rows):
+            table.setItem(row, 0, QTableWidgetItem(path.name))
+            item = QTableWidgetItem(SettingsLogic.tr('analysis_' + status, status))
+            item.setToolTip(detail)
+            table.setItem(row, 1, item)
+        table.cellClicked.connect(lambda row, col: self._set_selected_file(str(rows[row][0])))
+        self.header_content_layout.addWidget(table)
+        self.preview_files_changed.emit([str(p) for p, _, _ in rows])
+        self._set_selected_file(str(rows[0][0]) if rows else '')
 
     def _file_hash(self, path: Path) -> str:
         return ForgeFileScanLogic.file_hash(path)
@@ -1027,7 +1065,9 @@ class ForgeStageUI(QFrame):
     def _update_status_labels(self):
         mode_key = 'stage_mode_copy' if self._copy_mode else 'stage_mode_move'
         scope_key = 'stage_scope_subdirs' if self._include_subdirectories else 'stage_scope_root'
-        has_targets = bool(self._current_selected_path or self._merge_directories)
+        has_targets = bool(self._current_selected_path or self._merge_directories) and self._active_action != 'integrity'
+        if self._active_action == 'duplicates':
+            has_targets = bool(self._selected_duplicate_paths)
         dumpster_has_items = self._dumpster_counts()[0] > 0 or self._dumpster_counts()[1] > 0
         interactive = not self._busy
         self.delete_button.setEnabled(interactive and has_targets)
@@ -1168,7 +1208,7 @@ class ForgeStageUI(QFrame):
                 for relative_name in selected_names:
                     targets.append(source / relative_name)
 
-        if not targets and self._current_selected_path:
+        if not targets and self._current_selected_path and self._active_action not in {'duplicates', 'integrity'}:
             targets.append(Path(self._current_selected_path))
 
         unique_targets: list[Path] = []
@@ -1300,6 +1340,8 @@ class ForgeStageUI(QFrame):
         if not accepted:
             return
         self._name_filter = value.strip()
+        self._analysis_groups = None
+        self._integrity_results = None
         self._refresh_content()
 
     def _set_view_sort_mode(self):

@@ -209,5 +209,19 @@
     "theme_arctic": "Arctic",
     "theme_system": "System",
     "stage_drop_scope": "Drop one folder or image files from one folder.",
-    "theme_emerald": "Emerald"
+    "theme_emerald": "Emerald",
+    "toolbox_integrity_action": "Check integrity",
+    "analysis_exact": "Exact files",
+    "analysis_pixels": "Identical pixels",
+    "analysis_visual": "Visual duplicates",
+    "analysis_similar": "Similar images",
+    "analysis_run": "Analyze",
+    "analysis_decode": "Decode image",
+    "analysis_extension": "Check extension",
+    "analysis_start_hint": "Choose analysis options and start.",
+    "analysis_status": "Status",
+    "analysis_unreadable": "Unreadable",
+    "analysis_decode_error": "Decode error",
+    "analysis_ok": "OK",
+    "analysis_compare": "Compare images"
 }

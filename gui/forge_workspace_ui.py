@@ -32,6 +32,8 @@ class ForgeWorkspaceUI(QWidget):
         self.toolbox_ui.source_directory_changed.connect(self.stage_ui.set_source_directory)
         self.toolbox_ui.action_selected.connect(self.preview_ui.set_scan_mode)
         self.toolbox_ui.action_selected.connect(self.stage_ui.set_active_action)
+        self.toolbox_ui.duplicate_analysis_requested.connect(self.stage_ui.run_duplicate_analysis)
+        self.toolbox_ui.integrity_requested.connect(self.stage_ui.run_integrity_analysis)
         self.toolbox_ui.sort_mode_selected.connect(self.stage_ui.set_sort_mode)
         self.toolbox_ui.rename_mode_selected.connect(self.stage_ui.set_rename_mode)
         self.toolbox_ui.include_subdirectories_changed.connect(self.stage_ui.set_include_subdirectories)

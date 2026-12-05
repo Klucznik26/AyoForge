@@ -3,7 +3,7 @@ from pathlib import Path
 from PySide6.QtCore import QEasingCurve, Property, QPropertyAnimation, Qt, Signal
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen
-from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QListWidget, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from core.forge_settings_logic import SettingsLogic
 from core.forge_theme_selector_logic import ThemeSelectorLogic
@@ -12,7 +12,7 @@ from core.forge_toolbox_logic import ForgeToolboxLogic
 
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.tiff', '.gif', '.avif', '.heic', '.heif', '.svg', '.ico'}
 TOP_PANEL_HEIGHT = 138
-MIDDLE_PANEL_HEIGHT = 250
+MIDDLE_PANEL_HEIGHT = 274
 BOTTOM_PANEL_HEIGHT = 174
 
 
@@ -148,6 +148,8 @@ class ForgeToolboxUI(QFrame):
     include_subdirectories_changed = Signal(bool)
     operation_mode_changed = Signal(bool)
     merge_directories_changed = Signal(list)
+    duplicate_analysis_requested = Signal(str, int)
+    integrity_requested = Signal(bool, bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -223,6 +225,8 @@ class ForgeToolboxUI(QFrame):
 
         self.btn_scan = self._create_action_button(choice_button=True)
         self.btn_duplicates = self._create_action_button(choice_button=True)
+        self.btn_integrity = self._create_action_button(choice_button=True)
+        self.btn_integrity.clicked.connect(lambda: self._set_active_action('integrity'))
         self.btn_sort = self._create_action_button(choice_button=True)
         self.btn_merge_catalogs = self._create_action_button(choice_button=True)
         self.btn_rename = self._create_action_button(choice_button=True)
@@ -235,6 +239,7 @@ class ForgeToolboxUI(QFrame):
 
         self.middle_panel.layout().addWidget(self.btn_scan)
         self.middle_panel.layout().addWidget(self.btn_duplicates)
+        self.middle_panel.layout().addWidget(self.btn_integrity)
         self.middle_panel.layout().addWidget(self.btn_sort)
         self.middle_panel.layout().addWidget(self.btn_merge_catalogs)
         self.middle_panel.layout().addWidget(self.btn_rename)
@@ -277,8 +282,8 @@ class ForgeToolboxUI(QFrame):
         button.setCheckable(True)
         if choice_button:
             button.setProperty('choiceButton', True)
-        button.setMinimumHeight(33)
-        button.setMaximumHeight(33)
+        button.setMinimumHeight(29)
+        button.setMaximumHeight(29)
         return button
 
     def _update_mode_labels(self, copy_mode: bool):
@@ -292,6 +297,7 @@ class ForgeToolboxUI(QFrame):
         for button in (
             self.btn_scan,
             self.btn_duplicates,
+            self.btn_integrity,
             self.btn_sort,
             self.btn_merge_catalogs,
             self.btn_rename,
@@ -311,6 +317,7 @@ class ForgeToolboxUI(QFrame):
         mapping = {
             'scan': self.btn_scan,
             'duplicates': self.btn_duplicates,
+            'integrity': self.btn_integrity,
             'sort': self.btn_sort,
             'merge': self.btn_merge_catalogs,
             'rename': self.btn_rename,
@@ -347,6 +354,8 @@ class ForgeToolboxUI(QFrame):
             self._build_scan_view()
         elif self._active_action == 'duplicates':
             self._build_duplicates_view()
+        elif self._active_action == 'integrity':
+            self._build_integrity_view()
         elif self._active_action == 'sort':
             self._build_sort_view()
         elif self._active_action == 'merge':
@@ -383,7 +392,41 @@ class ForgeToolboxUI(QFrame):
         self.bottom_panel.layout().addStretch()
 
     def _build_duplicates_view(self):
-        self.bottom_panel.layout().addStretch()
+        layout = self.bottom_panel.layout()
+        mode = QComboBox(self.bottom_panel)
+        for key, label in [('exact', 'Exact files'), ('pixels', 'Identical pixels'),
+                           ('visual', 'Visual duplicates'), ('similar', 'Similar images')]:
+            mode.addItem(SettingsLogic.tr('analysis_' + key, label), key)
+        threshold = QSpinBox(self.bottom_panel)
+        threshold.setRange(50, 100)
+        threshold.setSuffix('%')
+        threshold.setValue(95)
+        threshold.setEnabled(False)
+        def changed():
+            code = mode.currentData()
+            threshold.setEnabled(code in ('visual', 'similar'))
+            threshold.setValue(95 if code == 'visual' else 85)
+        mode.currentIndexChanged.connect(changed)
+        run = QPushButton(SettingsLogic.tr('analysis_run', 'Analyze'))
+        run.clicked.connect(lambda: self.duplicate_analysis_requested.emit(mode.currentData(), threshold.value()))
+        layout.addWidget(mode)
+        layout.addWidget(threshold)
+        layout.addWidget(run)
+        layout.addStretch()
+
+    def _build_integrity_view(self):
+        layout = self.bottom_panel.layout()
+        full = QCheckBox(SettingsLogic.tr('analysis_decode', 'Decode image'))
+        full.setChecked(True)
+        ext = QCheckBox(SettingsLogic.tr('analysis_extension', 'Check extension'))
+        ext.setChecked(True)
+        run = QPushButton(SettingsLogic.tr('analysis_run', 'Analyze'))
+        run.clicked.connect(lambda: self.integrity_requested.emit(full.isChecked(), ext.isChecked()))
+        layout.addWidget(full)
+        layout.addWidget(ext)
+        layout.addWidget(run)
+        layout.addStretch()
+
 
     def _build_merge_view(self):
         directories = self._find_image_directories(include_source=False)
@@ -478,6 +521,7 @@ class ForgeToolboxUI(QFrame):
         self._update_mode_labels(self.mode_switch.is_copy_mode())
         self.btn_scan.setText(SettingsLogic.tr('toolbox_scan_action', 'Przeszukaj'))
         self.btn_duplicates.setText(SettingsLogic.tr('toolbox_duplicates_action', 'Wskaż duplikaty'))
+        self.btn_integrity.setText(SettingsLogic.tr('toolbox_integrity_action', 'Check integrity'))
         self.btn_sort.setText(SettingsLogic.tr('toolbox_sort_action', 'Posortuj'))
         self.btn_merge_catalogs.setText(SettingsLogic.tr('toolbox_merge_catalogs_action', 'Scal katalogi'))
         self.btn_rename.setText(SettingsLogic.tr('toolbox_rename_action', 'Zmień nazwę'))

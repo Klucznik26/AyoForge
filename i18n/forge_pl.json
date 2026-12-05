@@ -209,5 +209,19 @@
     "theme_arctic": "Arktyczny",
     "theme_system": "Systemowy",
     "stage_drop_scope": "Upuść jeden katalog lub pliki graficzne z jednego katalogu.",
-    "theme_emerald": "Szmaragdowy"
+    "theme_emerald": "Szmaragdowy",
+    "toolbox_integrity_action": "Sprawdź integralność",
+    "analysis_exact": "Identyczne pliki",
+    "analysis_pixels": "Identyczne piksele",
+    "analysis_visual": "Duplikaty wizualne",
+    "analysis_similar": "Podobne obrazy",
+    "analysis_run": "Analizuj",
+    "analysis_decode": "Dekoduj obraz",
+    "analysis_extension": "Sprawdź rozszerzenie",
+    "analysis_start_hint": "Wybierz opcje i rozpocznij analizę.",
+    "analysis_status": "Stan",
+    "analysis_unreadable": "Nie można odczytać",
+    "analysis_decode_error": "Błąd dekodowania",
+    "analysis_ok": "Poprawny",
+    "analysis_compare": "Porównaj obrazy"
 }
