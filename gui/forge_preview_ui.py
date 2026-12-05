@@ -3,9 +3,10 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QSizePolicy, QVBoxLayout, QWidget
 
 from core.forge_settings_logic import SettingsLogic
+from gui.forge_signature_ui import SignatureUI
 
 
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.tiff', '.gif', '.avif', '.heic', '.heif', '.svg', '.ico'}
@@ -212,8 +213,8 @@ class ForgePreviewUI(QFrame):
         self.top_glass.setObjectName('previewTopPanel')
         self.mid_glass = self._create_glass(layout, 2)
         self.mid_glass.setObjectName('previewMidPanel')
-        self.bottom_glass = self._create_glass(layout, 1)
-        self.bottom_glass.setObjectName('previewBottomPanel')
+        self.bottom_glass = SignatureUI(self)
+        layout.addWidget(self.bottom_glass, 0)
 
         self.fan_widget = PreviewFanWidget(self.top_glass)
 
@@ -221,14 +222,8 @@ class ForgePreviewUI(QFrame):
         self.selected_preview.setObjectName('selectedPreviewSurface')
         self.selected_preview.clicked.connect(self._open_frameless_preview)
 
-        self.logo_label = QLabel()
-        self.logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
         self.top_glass.layout().addWidget(self.fan_widget)
         self.mid_glass.layout().addWidget(self.selected_preview, 1)
-        self.bottom_glass.layout().addWidget(self.logo_label, 0, Qt.AlignmentFlag.AlignCenter)
-
-        self._load_logo()
         self.retranslate_ui()
 
     def _create_glass(self, parent_layout, stretch: int) -> QFrame:
@@ -239,13 +234,6 @@ class ForgePreviewUI(QFrame):
         layout.setContentsMargins(14, 14, 14, 14)
         parent_layout.addWidget(frame, stretch)
         return frame
-
-    def _load_logo(self):
-        path = Path(__file__).resolve().parent.parent / 'assets' / 'AyoFORGE.png'
-        if path.exists():
-            pixmap = QPixmap(str(path))
-            if not pixmap.isNull():
-                self.logo_label.setPixmap(pixmap.scaled(180, 180, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
