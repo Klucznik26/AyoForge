@@ -1,118 +1,265 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Marek Zubrzycki (Klucznik MZ)
+# Adapted from AyoMONITOR 1.9.0 shared interface controls.
+import json
+
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QMouseEvent, QPainter, QPen
-from PySide6.QtWidgets import QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtGui import QPalette
+from PySide6.QtWidgets import QApplication, QDialog, QGridLayout, QLabel, QVBoxLayout, QWidget
 
-from core.forge_settings_language_preview_logic import DEFAULT_ROOT_STYLE
-from core.forge_settings_logic import SettingsLogic
+from core.forge_settings_logic import SettingsLogic, PROJECT_ROOT
+from core.forge_theme_selector_logic import ThemeSelectorLogic
+from gui.forge_cabochon_ui import CabochonOptionUI
+from gui.forge_dialog_title_ui import FileDialogTitleBar, _color
+from gui.forge_silver_orbit_ui import install_silver_orbit
+
+ENGLISH_LANGUAGE_NAMES = {
+    "pl": "Polish",
+    "en": "English",
+    "uk": "Ukrainian",
+    "tr": "Turkish",
+    "sw": "Swahili",
+    "sv": "Swedish",
+    "sr": "Serbian",
+    "sq": "Albanian",
+    "sl": "Slovenian",
+    "sk": "Slovak",
+    "ro": "Romanian",
+    "pt": "Portuguese",
+    "nb": "Norwegian",
+    "nl": "Dutch",
+    "mt": "Maltese",
+    "mk": "Macedonian",
+    "lv": "Latvian",
+    "lt": "Lithuanian",
+    "it": "Italian",
+    "lb": "Luxembourgish",
+    "kk": "Kazakh",
+    "ka": "Georgian",
+    "ja": "Japanese",
+    "is": "Icelandic",
+    "hy": "Armenian",
+    "hu": "Hungarian",
+    "hr": "Croatian",
+    "gl": "Galician",
+    "ga": "Irish",
+    "fr": "French",
+    "fi": "Finnish",
+    "eu": "Basque",
+    "et": "Estonian",
+    "es": "Spanish",
+    "el": "Greek",
+    "de": "German",
+    "da": "Danish",
+    "cs": "Czech",
+    "co": "Corsican",
+    "ca": "Catalan",
+    "bs": "Bosnian",
+    "bg": "Bulgarian",
+    "az": "Azerbaijani",
+    "uz": "Uzbek",
+    "tg": "Tajik",
+    "mo": "Moldovan",
+    "hi": "Hindi",
+    "cg": "Montenegrin",
+    "isv": "Interslavic",
+}
+
+POLISH_LANGUAGE_NAMES = {
+    "pl": "polski",
+    "en": "angielski",
+    "uk": "ukraiński",
+    "tr": "turecki",
+    "sw": "suahili",
+    "sv": "szwedzki",
+    "sr": "serbski",
+    "sq": "albański",
+    "sl": "słoweński",
+    "sk": "słowacki",
+    "ro": "rumuński",
+    "pt": "portugalski",
+    "nb": "norweski",
+    "nl": "niderlandzki",
+    "mt": "maltański",
+    "mk": "macedoński",
+    "lv": "łotewski",
+    "lt": "litewski",
+    "it": "włoski",
+    "lb": "luksemburski",
+    "kk": "kazachski",
+    "ka": "gruziński",
+    "ja": "japoński",
+    "is": "islandzki",
+    "hy": "ormiański",
+    "hu": "węgierski",
+    "hr": "chorwacki",
+    "gl": "galisyjski",
+    "ga": "irlandzki",
+    "fr": "francuski",
+    "fi": "fiński",
+    "eu": "baskijski",
+    "et": "estoński",
+    "es": "hiszpański",
+    "el": "grecki",
+    "de": "niemiecki",
+    "da": "duński",
+    "cs": "czeski",
+    "co": "korsykański",
+    "ca": "kataloński",
+    "bs": "bośniacki",
+    "bg": "bułgarski",
+    "az": "azerski",
+    "uz": "uzbecki",
+    "tg": "tadżycki",
+    "mo": "mołdawski",
+    "hi": "hindi",
+    "cg": "czarnogórski",
+    "isv": "międzysłowiański",
+}
+
+SAFE_NATIVE_LABELS = {
+    "hi": "हिन्दी",
+}
 
 
-SAFE_NATIVE_LABELS = {'hi': 'Hindi'}
+def _load_flag_svgs():
+    """Load bundled vector art, never a system font or a network resource."""
+    directory = PROJECT_ROOT / "assets" / "icons"
+    flags = {}
+    for path in sorted(directory.glob("language_flags_[0-9]*.json")):
+        try:
+            flags.update(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as exc:
+            print(f"[AyoFORGE] Cannot load flags {path.name}: {exc}")
+    return flags
 
 
-def _contains_devanagari(text: str) -> bool:
-    return any(0x0900 <= ord(char) <= 0x097F for char in text)
+def _flag_country(symbol):
+    # Preserve the existing country assignments without rendering emoji.
+    return "".join(chr(ord(c) - 0x1F1E6 + ord("a"))
+                   for c in symbol if 0x1F1E6 <= ord(c) <= 0x1F1FF)
 
 
-class SettingsLanguageOptionUI(QPushButton):
-    hovered = Signal(str, str, str)
-    left = Signal()
+_GLOBE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<circle cx="24" cy="24" r="20" fill="#2879a5" stroke="#d2ecec" stroke-width="2"/>
+<path d="M5 24h38M9 14h30M9 34h30" fill="none" stroke="#d2ecec" stroke-width="1.5"/>
+<ellipse cx="24" cy="24" rx="9" ry="20" fill="none" stroke="#d2ecec" stroke-width="1.5"/>
+</svg>"""
 
-    def __init__(self, flag: str, native_name: str, code: str, parent=None):
-        super().__init__('', parent)
-        self.flag = flag
-        self.native_name = native_name
-        self.code = code
-        self._hovered = False
-        self.setFixedSize(72, 72)
-        self.setFlat(True)
-        self.setStyleSheet('background: transparent; border: none;')
-        self.setCursor(Qt.PointingHandCursor)
 
-    def enterEvent(self, event):
-        self._hovered = True
-        self.raise_()
-        self.update()
-        self.hovered.emit(self.flag, self.native_name, self.code)
-        super().enterEvent(event)
-
-    def leaveEvent(self, event):
-        self._hovered = False
-        self.update()
-        self.left.emit()
-        super().leaveEvent(event)
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing, True)
-        painter.setBrush(self.palette().base().color().lighter(160))
-        painter.setPen(QPen(self.palette().light().color(), 1))
-        painter.drawRoundedRect(self.rect().adjusted(8, 8, -8, -8), 12, 12)
-        font = self.font()
-        font.setPixelSize(60 if self._hovered else 46)
-        painter.setFont(font)
-        painter.setPen(self.palette().color(self.foregroundRole()))
-        painter.drawText(self.rect(), Qt.AlignCenter, self.flag)
+class SettingsLanguageOptionUI(CabochonOptionUI):
+    def __init__(self, flag, native_name, code, parent=None, flag_svg=None,
+                 accent=None, selected=False):
+        super().__init__(flag, native_name, code, parent, flag_svg, accent, selected,
+                         art_aspect=1.0 if code == "isv" else 4.0/3.0)
 
 
 class SettingsLanguageUI(QDialog):
     language_selected = Signal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, current_theme=None, current_language=None):
         super().__init__(parent)
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
-        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.parent_strings = SettingsLogic.get_translations()
+        self.selected_language = None
+        options = [(code, '🇬🇧' if code == 'en' else flag, name)
+                   for name, code, flag in SettingsLogic.get_languages()]
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
+        self.setWindowTitle(SettingsLogic.tr('label_language', 'Language').rstrip(':'))
         self.setModal(True)
-        self.setMinimumSize(670, 620)
+        self.setMinimumSize(645, 650)
+        self.setObjectName("ayoLanguageDialog")
+
+        theme = ThemeSelectorLogic.get_theme(current_theme)
+        palette = self.palette()
+        normal = _color(theme.get('icon_color', theme['text']), palette, QPalette.ColorRole.WindowText)
+        active = _color(theme['title'], palette, QPalette.ColorRole.WindowText)
+        selected = _color(theme['selection_text'], palette, QPalette.ColorRole.HighlightedText)
+        disabled = _color(theme['text_muted'], palette, QPalette.ColorRole.Mid)
+        accent = _color(theme['accent'], palette, QPalette.ColorRole.Highlight)
+
+        self.setStyleSheet(
+            f"QDialog#ayoLanguageDialog {{ background: {theme['bg_main']};"
+            f" border: 1px solid {theme['border']}; }}"
+        )
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(0)
+        layout.addWidget(FileDialogTitleBar(
+            self, theme, normal, active, selected, disabled,
+            translate=lambda key: self.parent_strings.get(key, self.parent_strings.get('btn_close', 'Close')),
+            emblem_shape='<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+        ))
+
         self.main_container = QWidget(self)
         self.main_container.setObjectName('languageSelectorRoot')
-        self.main_container.setStyleSheet(DEFAULT_ROOT_STYLE)
+        self.main_container.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.main_container.setStyleSheet(
+            f"QWidget#languageSelectorRoot {{ background: {theme['bg_main']}; border: none; }}"
+        )
         layout.addWidget(self.main_container)
         container_layout = QVBoxLayout(self.main_container)
-        container_layout.setContentsMargins(20, 20, 20, 20)
-        top_bar = QHBoxLayout()
-        top_bar.addStretch()
-        self.btn_close = QPushButton('✕')
-        self.btn_close.setFixedSize(30, 30)
-        self.btn_close.clicked.connect(self.reject)
-        self.btn_close.setStyleSheet("QPushButton { color: white; background: transparent; border: none; border-radius: 10px; font-size: 16px; } QPushButton:hover { background: rgba(4, 227, 138, 0.14); }")
-        top_bar.addWidget(self.btn_close)
-        container_layout.addLayout(top_bar)
-        self.info_label = QLabel(' ')
-        self.info_label.setAlignment(Qt.AlignCenter)
-        self.info_label.setStyleSheet("font-size: 18px; color: palette(text); padding: 10px 14px; background-color: rgba(255, 255, 255, 0.32); border: 1px solid rgba(255, 255, 255, 0.58); border-radius: 12px;")
+        container_layout.setContentsMargins(16, 12, 16, 16)
+        container_layout.setSpacing(8)
+
+        self.info_label = QLabel(" ")
+        self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.info_label.setMinimumHeight(44)
+        self.info_label.setStyleSheet(
+            f"font-size: 16px; font-weight: 500; color: {theme['text']}; "
+            f"background: {theme['field_alt_bg']}; border: 1px solid {theme['border']}; "
+            "border-radius: 9px; padding: 6px 12px;"
+        )
         container_layout.addWidget(self.info_label)
+        self._current_code = current_language or SettingsLogic.get_language_code()
+        self._current_label = next(
+            ((flag, native_name, code) for code, flag, native_name in options
+             if code == self._current_code), None
+        )
+
         grid_widget = QWidget()
         grid_layout = QGridLayout(grid_widget)
         grid_layout.setSpacing(8)
-        for index, (native_name, code, flag) in enumerate(SettingsLogic.get_languages()):
-            btn = SettingsLanguageOptionUI(flag, native_name, code)
-            btn.clicked.connect(lambda _checked=False, value=code: (self.language_selected.emit(value), self.accept()))
+
+        flag_svgs = _load_flag_svgs()
+        columns = 7
+        for i, (code, flag, native_name) in enumerate(options):
+            row = i // columns
+            col = i % columns
+            svg = _GLOBE_SVG if code == 'isv' else flag_svgs.get(_flag_country(flag))
+            btn = SettingsLanguageOptionUI(flag, native_name, code, flag_svg=svg,
+                                           accent=accent, selected=(code == self._current_code))
+            btn.setProperty('sortLanguageOrbit', True)
+            btn.clicked.connect(lambda _checked=False, c=code: self.select_language(c))
             btn.hovered.connect(self.on_hover)
             btn.left.connect(self.on_leave)
-            grid_layout.addWidget(btn, index // 7, index % 7)
-        container_layout.addWidget(grid_widget)
+            grid_layout.addWidget(btn, row, col)
 
-    def on_hover(self, _flag, native_name, code):
+        container_layout.addWidget(grid_widget)
+        self.on_leave()
+        install_silver_orbit(QApplication.instance())
+
+    def select_language(self, code):
+        self.selected_language = code
+        self.language_selected.emit(code)
+        self.accept()
+
+    def on_hover(self, _flag, native_name, _code):
+        code = _code
+        key = f"lang_{code}"
+        localized_name = self.parent_strings.get(key, key)
         safe_native_name = SAFE_NATIVE_LABELS.get(code, native_name)
-        localized_name = safe_native_name
-        if _contains_devanagari(localized_name):
-            localized_name = safe_native_name
+
+        if localized_name == key:
+            names = POLISH_LANGUAGE_NAMES if SettingsLogic.get_language_code() == 'pl' else ENGLISH_LANGUAGE_NAMES
+            localized_name = names.get(code, safe_native_name)
+
         if localized_name == safe_native_name:
             self.info_label.setText(safe_native_name)
-            return
-        self.info_label.setText(f'{safe_native_name} - {localized_name}')
+        else:
+            self.info_label.setText(f"{safe_native_name} — {localized_name}")
 
     def on_leave(self):
-        self.info_label.setText(' ')
-
-    def mousePressEvent(self, event: QMouseEvent):
-        if event.button() == Qt.LeftButton:
-            self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            event.accept()
-
-    def mouseMoveEvent(self, event: QMouseEvent):
-        if event.buttons() == Qt.LeftButton and hasattr(self, '_drag_pos'):
-            self.move(event.globalPosition().toPoint() - self._drag_pos)
-            event.accept()
+        if self._current_label:
+            self.on_hover(*self._current_label)
+        else:
+            self.info_label.setText(" ")

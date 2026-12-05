@@ -24,7 +24,7 @@ LANGUAGES = [
     ('Medžuslovjansky', 'isv', '🌍'),
 ]
 LANG_NAME_TO_CODE = {name: code for name, code, _flag in LANGUAGES}
-THEME_CODES = ['dark', 'light', 'creative', 'relax', 'arctic', 'system']
+THEME_CODES = ['dark', 'light', 'creative', 'relax', 'arctic', 'system', 'emerald']
 _TRANSLATION_CACHE = {}
 _TRANSLATION_PROVIDER = None
 _SETTINGS_CACHE = None

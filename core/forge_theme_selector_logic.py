@@ -1,7 +1,9 @@
 from core.forge_settings_logic import SettingsLogic
+from core.forge_theme_selector_theme_emerald import THEME as EMERALD_THEME
 
 
 _THEME_MAP = {
+    'emerald': {**EMERALD_THEME, 'danger_text': EMERALD_THEME['danger']},
     'dark': {
         'bg_main': '#0F1412',
         'panel_bg': '#161D1A',
@@ -146,7 +148,21 @@ _THEME_MAP = {
 class ThemeSelectorLogic:
     @staticmethod
     def get_theme(theme_name: str | None = None) -> dict:
-        return _THEME_MAP.get(theme_name or SettingsLogic.get_theme(), _THEME_MAP['dark'])
+        code = theme_name or SettingsLogic.get_theme()
+        if code not in _THEME_MAP:
+            code = 'dark'
+        theme = dict(_THEME_MAP[code])
+        theme.setdefault('name', code)
+        theme.setdefault('border', theme['panel_border'])
+        theme.setdefault('icon_color', theme['text_muted'])
+        theme.setdefault('danger', theme['danger_text'])
+        theme.setdefault('run_btn_bg', theme['accent'])
+        theme.setdefault('run_btn_color', theme['button_pressed_text'])
+        theme.setdefault('run_btn_border', '1px solid ' + theme['panel_border'])
+        theme.setdefault('run_btn_hover_bg', theme['accent_hover'])
+        theme.setdefault('run_btn_hover_color', theme['button_pressed_text'])
+        theme.setdefault('run_btn_hover_border', '1px solid ' + theme['accent_hover'])
+        return theme
 
     @staticmethod
     def get_stylesheet(theme_name: str | None = None) -> str:

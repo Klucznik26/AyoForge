@@ -50,18 +50,18 @@ class SettingsUI(QFrame):
 
     def _load_icons(self):
         self._set_logo_icon(self.btn_logo)
-        self._set_icon(self.btn_lang, 'languages.png')
-        self._set_icon(self.btn_theme, 'settings.png')
-        self._set_icon(self.btn_close, 'exit.png')
+        self._set_icon(self.btn_lang, 'languages_outline.svg', '🌐')
+        self._set_icon(self.btn_theme, 'settings_outline.svg', '⚙')
+        self._set_icon(self.btn_close, 'exit_outline.svg', '⏻')
 
-    def _set_icon(self, button: QPushButton, filename: str):
+    def _set_icon(self, button: QPushButton, filename: str, fallback: str):
         path = Path(__file__).resolve().parent.parent / 'assets' / 'icons' / filename
-        if not path.exists():
-            return
-        cropped = crop_alpha_pixmap(QPixmap(str(path)))
-        if not cropped.isNull():
-            button.setIcon(QIcon(cropped))
-            button.setIconSize(QSize(40, 40))
+        icon = QIcon(str(path))
+        if path.is_file() and not icon.pixmap(QSize(32, 32)).isNull():
+            button.setIcon(icon)
+            button.setIconSize(QSize(32, 32))
+        else:
+            button.setText(fallback)
 
     def _set_logo_icon(self, button: QPushButton):
         path = Path(__file__).resolve().parent.parent / 'assets' / 'ayoforge.png'
@@ -82,7 +82,6 @@ class SettingsUI(QFrame):
         from gui.forge_settings_language_ui import SettingsLanguageUI
 
         dialog = SettingsLanguageUI(self)
-        dialog.setStyleSheet(self.window().styleSheet())
         dialog.language_selected.connect(self._apply_language)
         dialog.exec()
 
@@ -90,7 +89,6 @@ class SettingsUI(QFrame):
         from gui.forge_theme_selector_ui import ThemeSelectorUI
 
         dialog = ThemeSelectorUI(self)
-        dialog.setStyleSheet(self.window().styleSheet())
         dialog.theme_selected.connect(self._apply_theme)
         dialog.exec()
 
